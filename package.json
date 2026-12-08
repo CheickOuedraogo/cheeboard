@@ -1,0 +1,17 @@
+{
+  "name": "cheeboard",
+  "version": "0.1.0",
+  "description": "Échiquier web libre : glisser-déposer, coups légaux, flèches.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Ouedraogo Bonaventure Cheick Hamed",
+  "exports": {
+    ".": "./src/board.js",
+    "./chess": "./src/chess.js",
+    "./board.css": "./src/board.css"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8000 --bind 127.0.0.1",
+    "test": "node --test"
+  }
+}

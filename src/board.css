@@ -1,0 +1,81 @@
+.cb-board {
+  --cb-light: #ebecd0;
+  --cb-dark: #739552;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  cursor: default;
+}
+
+.cb-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.cb-squares {
+  display: grid;
+  grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.cb-square { position: relative; font: 700 2.4cqw/1 system-ui, sans-serif; }
+.cb-light { background: var(--cb-light); color: var(--cb-dark); }
+.cb-dark { background: var(--cb-dark); color: var(--cb-light); }
+.cb-rank { position: absolute; top: 5%; left: 5%; }
+.cb-file { position: absolute; right: 6%; bottom: 4%; }
+
+.cb-highlights > *,
+.cb-hints > *,
+.cb-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 12.5%;
+  height: 12.5%;
+}
+
+.cb-highlight { background: rgb(255 255 51 / 0.5); }
+.cb-mark { opacity: 0.8; }
+.cb-flash { background: #eb6150; opacity: 0; animation: cb-flash 0.35s ease-in-out 3; }
+@keyframes cb-flash { 50% { opacity: 0.85; } }
+
+.cb-hint {
+  background: radial-gradient(circle closest-side, rgb(0 0 0 / 0.14) 33%, transparent 35%);
+}
+.cb-capture {
+  background: radial-gradient(circle closest-side, transparent 80%, rgb(0 0 0 / 0.14) 82%, rgb(0 0 0 / 0.14) 99%, transparent 100%);
+}
+.cb-hover { border: 0.65cqw solid rgb(255 255 255 / 0.65); }
+
+.cb-piece { background: center / 100% no-repeat; cursor: grab; }
+.cb-piece.cb-animated { transition: transform 0.2s ease; z-index: 1; }
+.cb-piece.cb-dragging { z-index: 2; cursor: grabbing; }
+
+.cb-arrows { pointer-events: none; z-index: 3; }
+.cb-arrows polygon { opacity: 0.8; }
+
+.cb-promotion {
+  position: absolute;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: 12.5%;
+  background: #fff;
+  border-radius: 3px;
+  box-shadow: 0 2px 12px 3px rgb(0 0 0 / 0.5);
+}
+.cb-from-bottom { top: auto; bottom: 0; flex-direction: column-reverse; }
+.cb-choice { aspect-ratio: 1; background: center / 100% no-repeat; cursor: pointer; }
+.cb-choice:hover { background-color: #e8e8e8; }
+.cb-close {
+  padding: 1cqw 0;
+  background: #f1f1f1;
+  color: #8b8987;
+  font: 3.5cqw/1 system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cheeboard</title>
+  <link rel="icon" href="assets/pieces/wN.svg">
+  <link rel="stylesheet" href="src/board.css">
+  <style>
+    body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; background: #302e2b; color: #fff; font: 15px system-ui, sans-serif; }
+    #board { width: min(95vw, 85dvh); }
+    nav { display: flex; gap: 8px; }
+    button { padding: 10px 16px; border: 0; border-radius: 6px; background: #454341; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { background: #55524f; }
+    p { margin: 0; min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <div id="board"></div>
+  <p id="status"></p>
+  <nav>
+    <button id="new">Nouvelle partie</button>
+    <button id="undo">Annuler</button>
+    <button id="flip">Retourner (F)</button>
+  </nav>
+  <script type="module">
+    import { ChessBoard } from './src/board.js';
+
+    const $ = (id) => document.getElementById(id);
+    const RESULTS = {
+      stalemate: 'Pat : partie nulle',
+      insufficient: 'Matériel insuffisant : partie nulle',
+      fifty: 'Règle des 50 coups : partie nulle',
+      repetition: 'Triple répétition : partie nulle',
+    };
+
+    const board = new ChessBoard($('board'), { onMove: update });
+
+    function update() {
+      const { game } = board;
+      const status = game.status();
+      const side = game.turn === 'w' ? 'blancs' : 'noirs';
+      const winner = game.turn === 'w' ? 'noirs' : 'blancs';
+      $('status').textContent = status === 'checkmate'
+        ? `Échec et mat : les ${winner} gagnent`
+        : RESULTS[status] ?? `Aux ${side} de jouer`;
+    }
+
+    $('new').onclick = () => { board.setPosition(); update(); };
+    $('undo').onclick = () => { board.undo(); update(); };
+    $('flip').onclick = () => board.flip();
+    addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) board.flip();
+    });
+    update();
+  </script>
+</body>
+</html>
