@@ -21,17 +21,22 @@ export class ChessBoard {
     orientation = 'w',
     pieceUrl = (p) => new URL(`../assets/pieces/${p}.svg`, import.meta.url).href,
     onMove = () => {},
+    movable = 'both',
   } = {}) {
     this.game = new Chess(fen);
     this.orientation = orientation;
     this.pieceUrl = pieceUrl;
     this.onMove = onMove;
+    this.movable = movable; // camp que l'utilisateur peut jouer : 'w', 'b', 'both' ou 'none'
+    this.editor = null; // en mode édition, fonction appelée à chaque clic sur une case
+    this.badges = [];
 
     this.selected = null;
     this.drag = null;
     this.drawing = null;
     this.promotion = null;
     this.lastMove = null;
+    this.line = []; // tous les coups joués ; game.history s'arrête au coup affiché
     this.marks = new Map(); // case -> couleur
     this.arrows = new Map(); // "e2e4" -> { from, to, color }
     this.engineArrows = [];
@@ -39,7 +44,7 @@ export class ChessBoard {
 
     this.root = el('cb-board', container);
     this.layers = {};
-    for (const name of ['squares', 'highlights', 'hints', 'pieces']) this.layers[name] = el(`cb-layer cb-${name}`, this.root);
+    for (const name of ['squares', 'highlights', 'hints', 'pieces', 'badges']) this.layers[name] = el(`cb-layer cb-${name}`, this.root);
     this.svg = document.createElementNS(SVG, 'svg');
     this.svg.setAttribute('viewBox', '0 0 8 8');
     this.svg.classList.add('cb-layer', 'cb-arrows');
@@ -59,6 +64,7 @@ export class ChessBoard {
 
   setPosition(fen = START_FEN) {
     this.game.load(fen);
+    this.line = [];
     this.lastMove = null;
     this.#refresh();
   }
@@ -69,13 +75,43 @@ export class ChessBoard {
 
   // Joue un coup depuis le code (réponse d'un moteur, partie rejouée...).
   move(from, to, promotion) {
+    this.goTo(this.line.length);
     return this.#play(from, to, promotion, true);
   }
 
+  // Supprime le dernier coup de la partie.
   undo() {
-    if (!this.game.undo()) return;
-    this.lastMove = this.game.history.at(-1)?.move ?? null;
-    this.#refresh();
+    if (!this.line.length) return;
+    this.goTo(this.line.length);
+    this.goTo(this.line.length - 1);
+    this.line.pop();
+  }
+
+  // Coups de la partie : { from, to, piece, san, number, ... }
+  history() {
+    return [...this.line];
+  }
+
+  // Nombre de demi-coups joués dans la position affichée.
+  get ply() {
+    return this.game.history.length;
+  }
+
+  // Affiche la position après `ply` demi-coups (0 = début), sans effacer la suite.
+  goTo(ply) {
+    const target = Math.max(0, Math.min(this.line.length, ply));
+    const start = this.ply;
+    if (target === start) return;
+    this.#cancel();
+    this.#closePromotion();
+    while (this.ply > target) this.game.undo();
+    while (this.ply < target) this.game.move(this.line[this.ply]);
+    this.lastMove = this.line[target - 1] ?? null;
+    // Un seul coup d'écart : on l'anime. Sinon on redessine la position.
+    if (target === start + 1) this.#movePieces(this.line[start], true);
+    else if (target === start - 1) this.#unmovePieces(this.line[target]);
+    else this.#renderPieces();
+    this.#resetOverlays();
   }
 
   flip() {
@@ -92,6 +128,22 @@ export class ChessBoard {
   setArrows(arrows) {
     this.engineArrows = arrows;
     this.#renderArrows();
+  }
+
+  // Pastilles dans le coin d'une case, par exemple la qualité du dernier coup.
+  // [{ square: 'f6', text: '!!', color: '#26c2a3', title: 'Coup brillant' }]
+  setBadges(badges) {
+    this.badges = badges;
+    this.#renderBadges();
+  }
+
+  // Mode édition : chaque clic sur une case appelle callback(case, bouton) au lieu de jouer.
+  // bouton : 0 pour le clic gauche, 2 pour le droit. edit(null) rend l'échiquier jouable.
+  edit(callback) {
+    this.#cancel();
+    this.#closePromotion();
+    this.editor = callback;
+    this.#select(null);
   }
 
   clearAnnotations() {
@@ -135,6 +187,11 @@ export class ChessBoard {
     }
     const square = this.#eventSquare(e);
     if (!square) return;
+    if (this.editor) {
+      e.preventDefault();
+      if (e.button === 0 || e.button === 2) this.editor(square, e.button);
+      return;
+    }
 
     if (e.button === 2) {
       this.root.setPointerCapture(e.pointerId);
@@ -144,13 +201,16 @@ export class ChessBoard {
     if (e.button !== 0 || this.drag) return;
     e.preventDefault();
     this.clearAnnotations();
+    // Un coup passé se consulte seulement : on ne réécrit pas la partie.
+    if (this.ply < this.line.length) return;
 
     if (this.selected && this.#isTarget(this.selected, square)) {
       this.#tryMove(this.selected, square, true);
       return;
     }
     const piece = this.pieces.get(square);
-    if (!piece) {
+    const color = this.game.get(square)?.[0];
+    if (!piece || (this.movable !== 'both' && color !== this.movable)) {
       this.#select(null);
       return;
     }
@@ -254,8 +314,11 @@ export class ChessBoard {
   #play(from, to, promotion, animate) {
     this.#cancel();
     this.#closePromotion();
-    const move = this.game.move({ from, to, promotion });
-    if (!move) return null;
+    const san = this.game.san({ from, to, promotion });
+    if (!san) return null;
+    const { turn: color, fullmove: number } = this.game;
+    const move = { ...this.game.move({ from, to, promotion }), san, color, number };
+    this.line.push(move);
     this.selected = null;
     this.lastMove = move;
     this.#movePieces(move, animate);
@@ -310,11 +373,16 @@ export class ChessBoard {
   #refresh() {
     this.#cancel();
     this.#closePromotion();
+    this.#renderPieces();
+    this.#resetOverlays();
+  }
+
+  #resetOverlays() {
     this.selected = null;
     this.engineArrows = [];
+    this.badges = [];
     this.marks.clear();
     this.arrows.clear();
-    this.#renderPieces();
     this.#renderState();
   }
 
@@ -322,6 +390,18 @@ export class ChessBoard {
     this.#renderHighlights();
     this.#renderHints();
     this.#renderArrows();
+    this.#renderBadges();
+  }
+
+  #renderBadges() {
+    this.layers.badges.replaceChildren(...this.badges.map(({ square, text, color, title }) => {
+      const holder = this.#place(el('cb-badge-square'), square);
+      const badge = el(`cb-badge ${this.#xy(square)[0] === 7 ? 'cb-badge-edge' : ''}`, holder);
+      badge.textContent = text;
+      if (color) badge.style.backgroundColor = color;
+      if (title) badge.title = title;
+      return holder;
+    }));
   }
 
   #renderSquares() {
@@ -350,26 +430,36 @@ export class ChessBoard {
     this.game.board.forEach((code, i) => code && this.#createPiece(code, toName(i)));
   }
 
-  // Déplace les éléments existants pour pouvoir animer le coup.
+  // Déplace un élément existant, pour pouvoir animer le coup.
+  #shift(from, to, animated) {
+    const node = this.pieces.get(from);
+    this.pieces.delete(from);
+    this.pieces.set(to, node);
+    node.classList.toggle('cb-animated', animated);
+    node.addEventListener('transitionend', () => node.classList.remove('cb-animated'), { once: true });
+    this.#place(node, to);
+    return node;
+  }
+
+  #setPiece(node, code) {
+    node.dataset.piece = code;
+    node.style.backgroundImage = `url("${this.pieceUrl(code)}")`;
+  }
+
   #movePieces(move, animate) {
-    const shift = (from, to, animated) => {
-      const node = this.pieces.get(from);
-      this.pieces.delete(from);
-      this.pieces.set(to, node);
-      node.classList.toggle('cb-animated', animated);
-      node.addEventListener('transitionend', () => node.classList.remove('cb-animated'), { once: true });
-      this.#place(node, to);
-      return node;
-    };
     const captured = move.enPassant ? move.to[0] + move.from[1] : move.to;
     this.pieces.get(captured)?.remove();
     this.pieces.delete(captured);
-    const node = shift(move.from, move.to, animate);
-    if (move.promotion) {
-      node.dataset.piece = move.piece[0] + move.promotion;
-      node.style.backgroundImage = `url("${this.pieceUrl(node.dataset.piece)}")`;
-    }
-    if (move.castle) shift(move.castle.from, move.castle.to, true);
+    const node = this.#shift(move.from, move.to, animate);
+    if (move.promotion) this.#setPiece(node, move.piece[0] + move.promotion);
+    if (move.castle) this.#shift(move.castle.from, move.castle.to, true);
+  }
+
+  #unmovePieces(move) {
+    const node = this.#shift(move.to, move.from, true);
+    if (move.promotion) this.#setPiece(node, move.piece);
+    if (move.captured) this.#createPiece(move.captured, move.enPassant ? move.to[0] + move.from[1] : move.to);
+    if (move.castle) this.#shift(move.castle.to, move.castle.from, true);
   }
 
   #renderHighlights() {

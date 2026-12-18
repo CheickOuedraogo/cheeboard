@@ -121,6 +121,34 @@ export class Chess {
     return m;
   }
 
+  // Notation algébrique (« Cf3 » s'écrit « Nf3 ») d'un coup pas encore joué.
+  san({ from, to, promotion = 'Q' }) {
+    const all = this.moves();
+    const m = all.find((x) => x.from === from && x.to === to && (!x.promotion || x.promotion === promotion));
+    if (!m) return null;
+    const type = m.piece[1];
+    let san;
+    if (m.castle) {
+      san = to[0] === 'g' ? 'O-O' : 'O-O-O';
+    } else if (type === 'P') {
+      san = (m.captured ? `${from[0]}x` : '') + to + (m.promotion ? `=${m.promotion}` : '');
+    } else {
+      // Précise le départ si une autre pièce identique vise la même case.
+      const rivals = all.filter((x) => x.to === to && x.piece === m.piece && x.from !== from);
+      let origin = '';
+      if (rivals.length) {
+        if (rivals.every((x) => x.from[0] !== from[0])) origin = from[0];
+        else if (rivals.every((x) => x.from[1] !== from[1])) origin = from[1];
+        else origin = from;
+      }
+      san = type + origin + (m.captured ? 'x' : '') + to;
+    }
+    this.move(m);
+    if (this.inCheck()) san += this.moves().length ? '+' : '#';
+    this.undo();
+    return san;
+  }
+
   undo() {
     const last = this.history.pop();
     if (!last) return null;

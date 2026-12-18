@@ -7,22 +7,54 @@
   <link rel="icon" href="assets/pieces/wN.svg">
   <link rel="stylesheet" href="src/board.css">
   <style>
-    body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; background: #302e2b; color: #fff; font: 15px system-ui, sans-serif; }
-    #board { width: min(95vw, 85dvh); }
-    nav { display: flex; gap: 8px; }
-    button { padding: 10px 16px; border: 0; border-radius: 6px; background: #454341; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-    button:hover { background: #55524f; }
-    p { margin: 0; min-height: 1.4em; }
+    body { margin: 0; min-height: 100dvh; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 16px; background: #302e2b; color: #fff; font: 15px system-ui, sans-serif; }
+    #board { width: min(95vw, 92dvh); }
+    aside { display: flex; flex-direction: column; width: min(95vw, 320px); height: min(95vw, 92dvh); overflow: hidden; background: #262421; border-radius: 8px; }
+    p { margin: 0; padding: 14px 12px; background: #211f1c; font-weight: 700; text-align: center; }
+    #moves { position: relative; flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; font-weight: 600; }
+    #moves:empty::before { content: 'Aucun coup joué'; display: block; padding: 16px; color: #8b8987; font-weight: 400; text-align: center; }
+    #moves li { display: grid; grid-template-columns: 3em 1fr 1fr; align-items: center; padding: 2px 12px; }
+    #moves li:nth-child(even) { background: #2b2927; }
+    #moves span { color: #8b8987; }
+    #moves button { justify-self: start; display: flex; align-items: center; padding: 3px 8px; border: 0; border-bottom: 3px solid transparent; border-radius: 4px; background: none; }
+    #moves button:hover { background: #3c3a38; }
+    #moves button.current { background: #484644; border-bottom-color: #6b6966; }
+    #moves img { width: 1.35em; height: 1.35em; }
+    footer { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #211f1c; }
+    nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+    button { color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+    footer button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border: 0; border-radius: 8px; background: #3a3835; box-shadow: 0 3px 0 #171614; color: #c3c2c1; }
+    footer button:hover:enabled { background: #4b4845; color: #fff; }
+    footer button:active:enabled { transform: translateY(2px); box-shadow: 0 1px 0 #171614; }
+    button:focus-visible { outline: 2px solid #81b64c; outline-offset: 1px; }
+    footer button:disabled { opacity: 0.35; cursor: default; }
+    footer svg { width: 22px; height: 22px; fill: currentColor; }
+    footer .actions button { font-size: 13px; }
+    footer .actions svg { width: 17px; height: 17px; }
+    footer #new { grid-column: 1 / -1; background: #81b64c; box-shadow: 0 3px 0 #45753c; color: #fff; font-size: 17px; }
+    footer #new:hover { background: #a3d160; }
+    @media (max-width: 800px) { aside { height: 420px; } }
   </style>
 </head>
 <body>
   <div id="board"></div>
-  <p id="status"></p>
-  <nav>
-    <button id="new">Nouvelle partie</button>
-    <button id="undo">Annuler</button>
-    <button id="flip">Retourner (F)</button>
-  </nav>
+  <aside>
+    <p id="status"></p>
+    <ol id="moves"></ol>
+    <footer>
+      <nav>
+        <button id="first" title="Début (↑)" aria-label="Revenir au début"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
+        <button id="prev" title="Coup précédent (←)" aria-label="Coup précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L6 12z"/></svg></button>
+        <button id="next" title="Coup suivant (→)" aria-label="Coup suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg></button>
+        <button id="last" title="Dernier coup (↓)" aria-label="Aller au dernier coup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+      </nav>
+      <nav class="actions">
+        <button id="undo" title="Supprimer le dernier coup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6v-4h5a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12H9z"/></svg>Annuler</button>
+        <button id="flip" title="Retourner l’échiquier (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 3 8h3v12h2V8h3zm10 18 4-5h-3V4h-2v12h-3z"/></svg>Retourner</button>
+      </nav>
+      <nav><button id="new">Nouvelle partie</button></nav>
+    </footer>
+  </aside>
   <script type="module">
     import { ChessBoard } from './src/board.js';
 
@@ -41,16 +73,74 @@
       const status = game.status();
       const side = game.turn === 'w' ? 'blancs' : 'noirs';
       const winner = game.turn === 'w' ? 'noirs' : 'blancs';
-      $('status').textContent = status === 'checkmate'
-        ? `Échec et mat : les ${winner} gagnent`
+      const past = board.ply < board.history().length;
+      $('status').textContent = past ? 'Consultation des anciens coups'
+        : status === 'checkmate' ? `Échec et mat : les ${winner} gagnent`
         : RESULTS[status] ?? `Aux ${side} de jouer`;
+      renderMoves();
     }
 
+    // Un coup de la liste, avec l'image de la pièce à la place de sa lettre.
+    function moveButton(move, ply) {
+      const button = document.createElement('button');
+      button.onclick = () => go(ply);
+      button.classList.toggle('current', ply === board.ply);
+      let text = move.san;
+      if ('KQRBN'.includes(text[0])) {
+        const img = document.createElement('img');
+        img.src = board.pieceUrl(move.color + text[0]);
+        img.alt = text[0];
+        button.append(img);
+        text = text.slice(1);
+      }
+      button.append(text);
+      return button;
+    }
+
+    function renderMoves() {
+      const line = board.history();
+      const rows = [];
+      line.forEach((move, i) => {
+        if (move.color === 'w' || !rows.length) {
+          const row = document.createElement('li');
+          const number = document.createElement('span');
+          number.textContent = `${move.number}.`;
+          row.append(number);
+          // Position qui commence aux noirs : la case des blancs reste vide.
+          if (move.color === 'b') row.append(document.createElement('span'));
+          rows.push(row);
+        }
+        rows.at(-1).append(moveButton(move, i + 1));
+      });
+      $('moves').replaceChildren(...rows);
+      // Garde le coup affiché visible, sans faire défiler la page.
+      const list = $('moves');
+      const row = list.querySelector('.current')?.parentElement;
+      const top = row?.offsetTop ?? 0;
+      const bottom = top + (row?.offsetHeight ?? 0);
+      list.scrollTop = Math.min(top, Math.max(list.scrollTop, bottom - list.clientHeight));
+      $('first').disabled = $('prev').disabled = board.ply === 0;
+      $('next').disabled = $('last').disabled = board.ply === line.length;
+      $('undo').disabled = !line.length || board.ply < line.length;
+    }
+
+    function go(ply) {
+      board.goTo(ply);
+      update();
+    }
+
+    $('first').onclick = () => go(0);
+    $('prev').onclick = () => go(board.ply - 1);
+    $('next').onclick = () => go(board.ply + 1);
+    $('last').onclick = () => go(Infinity);
     $('new').onclick = () => { board.setPosition(); update(); };
     $('undo').onclick = () => { board.undo(); update(); };
     $('flip').onclick = () => board.flip();
+    const KEYS = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last', f: 'flip', F: 'flip' };
     addEventListener('keydown', (e) => {
-      if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) board.flip();
+      if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      $(KEYS[e.key]).click();
     });
     update();
   </script>

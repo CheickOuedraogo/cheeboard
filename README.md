@@ -12,6 +12,8 @@ flèches. JavaScript pur : aucune dépendance, aucune compilation.
 - **Flèches** et cases colorées au clic droit, flèche en L pour le cavalier
 - **Règles complètes** : roque, prise en passant, promotion, mat, pat, nulles
 - Lecture et écriture des positions au format **FEN**
+- **Liste des coups** cliquable (page de démonstration)
+- Consultation des anciens coups, sans pouvoir réécrire la partie
 - Flèches pilotables par le code, pour brancher un moteur d'analyse
 
 ## Démarrage rapide
@@ -34,6 +36,8 @@ fichiers statiques convient.
 | Clic droit + glisser | Tracer une flèche |
 | Maj / Ctrl / Alt + clic droit | Changer de couleur |
 | Clic gauche | Effacer les annotations |
+| <kbd>←</kbd> / <kbd>→</kbd> | Coup précédent / suivant (page de démonstration) |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Début / dernier coup (page de démonstration) |
 | <kbd>F</kbd> | Retourner l'échiquier (page de démonstration) |
 
 ## Utiliser dans votre projet
@@ -64,6 +68,7 @@ Copiez les dossiers `src/` et `assets/`, puis :
 | `orientation` | Camp en bas : `'w'` ou `'b'` | `'w'` |
 | `onMove(move, game)` | Appelée après chaque coup | — |
 | `pieceUrl(code)` | Adresse de l'image d'une pièce (`'wN'`, `'bK'`…) | `assets/pieces/` |
+| `movable` | Camp que l'utilisateur peut jouer : `'w'`, `'b'`, `'both'` ou `'none'` (aussi modifiable ensuite) | `'both'` |
 
 ### Méthodes
 
@@ -72,10 +77,15 @@ Copiez les dossiers `src/` et `assets/`, puis :
 | `setPosition(fen)` | Charger une position (sans argument : départ) |
 | `fen()` | Lire la position |
 | `move(from, to, promotion)` | Jouer un coup ; renvoie `null` s'il est illégal |
-| `undo()` | Annuler le dernier coup |
+| `undo()` | Supprimer le dernier coup |
+| `history()` | Lire les coups de la partie (avec leur notation `san`) |
+| `goTo(ply)` | Afficher la position après `ply` demi-coups (0 : début) |
+| `ply` | Demi-coup actuellement affiché |
 | `flip()` | Retourner l'échiquier |
 | `setArrows(fleches)` | Afficher les flèches du programme |
 | `clearAnnotations()` | Effacer les annotations de l'utilisateur |
+| `setBadges(pastilles)` | Pastilles dans le coin d'une case : `[{ square, text, color, title }]` |
+| `edit(callback)` | Mode édition : un clic appelle `callback(case, bouton)` au lieu de jouer ; `edit(null)` pour en sortir |
 
 Les règles (`src/chess.js`) fonctionnent aussi seules, par exemple côté serveur.
 

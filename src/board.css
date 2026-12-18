@@ -55,6 +55,25 @@
 .cb-piece.cb-dragging { z-index: 2; cursor: grabbing; }
 
 .cb-arrows { pointer-events: none; z-index: 3; }
+
+.cb-badges { pointer-events: none; z-index: 3; }
+.cb-badge-square { position: absolute; top: 0; left: 0; width: 12.5%; height: 12.5%; }
+.cb-badge {
+  position: absolute;
+  top: -1.4cqw;
+  right: -1.4cqw;
+  display: grid;
+  place-items: center;
+  width: 4.6cqw;
+  height: 4.6cqw;
+  border-radius: 50%;
+  background: #555;
+  box-shadow: 0 0.2cqw 0.6cqw rgb(0 0 0 / 0.35);
+  color: #fff;
+  font: 800 2.3cqw/1 system-ui, sans-serif;
+  letter-spacing: -0.05em;
+}
+.cb-badge-edge { right: 0.4cqw; }
 .cb-arrows polygon { opacity: 0.8; }
 
 .cb-promotion {

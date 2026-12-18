@@ -46,3 +46,16 @@ test('triple répétition', () => {
   }
   assert.equal(game.status(), 'repetition');
 });
+
+test('notation des coups', () => {
+  const san = (fen, from, to, promotion) => new Chess(fen).san({ from, to, promotion });
+  assert.equal(san(START_FEN, 'g1', 'f3'), 'Nf3');
+  assert.equal(san(START_FEN, 'e2', 'e4'), 'e4');
+  assert.equal(san(START_FEN, 'e2', 'e5'), null);
+  assert.equal(san('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1', 'g1'), 'O-O');
+  assert.equal(san('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1', 'c1'), 'O-O-O');
+  assert.equal(san('4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1', 'b1', 'd2'), 'Nbd2');
+  assert.equal(san('4k3/8/8/R7/8/8/8/R3K3 w - - 0 1', 'a1', 'a3'), 'R1a3');
+  assert.equal(san('1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1', 'a7', 'b8', 'N'), 'axb8=N');
+  assert.equal(san('6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1', 'a1', 'a8'), 'Ra8#');
+});
