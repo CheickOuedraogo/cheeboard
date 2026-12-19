@@ -84,6 +84,7 @@ Copiez les dossiers `src/` et `assets/`, puis :
 | `flip()` | Retourner l'échiquier |
 | `setArrows(fleches)` | Afficher les flèches du programme |
 | `clearAnnotations()` | Effacer les annotations de l'utilisateur |
+| `setMarks(cases)` | Cases colorées par le programme : `[{ square, color }]` |
 | `setBadges(pastilles)` | Pastilles dans le coin d'une case : `[{ square, text, color, title }]` |
 | `edit(callback)` | Mode édition : un clic appelle `callback(case, bouton)` au lieu de jouer ; `edit(null)` pour en sortir |
 

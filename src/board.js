@@ -130,6 +130,13 @@ export class ChessBoard {
     this.#renderArrows();
   }
 
+  // Cases colorées par le programme, par exemple les cibles d'un plan. Un clic ne les efface pas.
+  // [{ square: 'e5', color: '#d24a2c' }]
+  setMarks(marks) {
+    this.engineMarks = marks;
+    this.#renderHighlights();
+  }
+
   // Pastilles dans le coin d'une case, par exemple la qualité du dernier coup.
   // [{ square: 'f6', text: '!!', color: '#26c2a3', title: 'Coup brillant' }]
   setBadges(badges) {
@@ -380,6 +387,7 @@ export class ChessBoard {
   #resetOverlays() {
     this.selected = null;
     this.engineArrows = [];
+    this.engineMarks = [];
     this.badges = [];
     this.marks.clear();
     this.arrows.clear();
@@ -471,6 +479,7 @@ export class ChessBoard {
     };
     const yellow = new Set([this.lastMove?.from, this.lastMove?.to, this.selected].filter(Boolean));
     for (const square of yellow) add(square, 'cb-highlight');
+    for (const { square, color } of this.engineMarks ?? []) add(square, 'cb-mark', color);
     for (const [square, color] of this.marks) add(square, 'cb-mark', color);
   }
 
