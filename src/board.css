@@ -39,6 +39,7 @@
 
 .cb-highlight { background: rgb(255 255 51 / 0.5); }
 .cb-mark { opacity: 0.8; }
+.cb-premove { background: rgb(80 120 200 / 0.45); }
 .cb-flash { background: #eb6150; opacity: 0; animation: cb-flash 0.35s ease-in-out 3; }
 @keyframes cb-flash { 50% { opacity: 0.85; } }
 

@@ -69,6 +69,7 @@ Copiez les dossiers `src/` et `assets/`, puis :
 | `onMove(move, game)` | Appelée après chaque coup | — |
 | `pieceUrl(code)` | Adresse de l'image d'une pièce (`'wN'`, `'bK'`…) | `assets/pieces/` |
 | `movable` | Camp que l'utilisateur peut jouer : `'w'`, `'b'`, `'both'` ou `'none'` (aussi modifiable ensuite) | `'both'` |
+| `premoves` | Pré-coups : quand ce n'est pas au camp `movable` de jouer, un coup se prépare (cases bleues) et part dès que l'adversaire a joué, s'il est alors légal ; un clic sur une case vide l'annule | `false` |
 
 ### Méthodes
 
@@ -84,6 +85,7 @@ Copiez les dossiers `src/` et `assets/`, puis :
 | `flip()` | Retourner l'échiquier |
 | `setArrows(fleches)` | Afficher les flèches du programme |
 | `clearAnnotations()` | Effacer les annotations de l'utilisateur |
+| `cancelPremove()` | Annuler le pré-coup en attente |
 | `setMarks(cases)` | Cases colorées par le programme : `[{ square, color }]` |
 | `setBadges(pastilles)` | Pastilles dans le coin d'une case : `[{ square, text, color, title }]` |
 | `edit(callback)` | Mode édition : un clic appelle `callback(case, bouton)` au lieu de jouer ; `edit(null)` pour en sortir |

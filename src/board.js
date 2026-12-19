@@ -22,12 +22,17 @@ export class ChessBoard {
     pieceUrl = (p) => new URL(`../assets/pieces/${p}.svg`, import.meta.url).href,
     onMove = () => {},
     movable = 'both',
+    premoves = false,
   } = {}) {
     this.game = new Chess(fen);
     this.orientation = orientation;
     this.pieceUrl = pieceUrl;
     this.onMove = onMove;
     this.movable = movable; // camp que l'utilisateur peut jouer : 'w', 'b', 'both' ou 'none'
+    // Pré-coups : quand ce n'est pas au camp `movable` de jouer, un coup se prépare et part dès
+    // que l'adversaire a joué, s'il est alors légal.
+    this.premoves = premoves;
+    this.premove = null; // { from, to }
     this.editor = null; // en mode édition, fonction appelée à chaque clic sur une case
     this.badges = [];
 
@@ -153,6 +158,13 @@ export class ChessBoard {
     this.#select(null);
   }
 
+  // Annule le pré-coup en attente.
+  cancelPremove() {
+    if (!this.premove) return;
+    this.premove = null;
+    this.#renderHighlights();
+  }
+
   clearAnnotations() {
     this.marks.clear();
     this.arrows.clear();
@@ -212,13 +224,15 @@ export class ChessBoard {
     if (this.ply < this.line.length) return;
 
     if (this.selected && this.#isTarget(this.selected, square)) {
-      this.#tryMove(this.selected, square, true);
+      if (this.#premoving()) this.#setPremove(this.selected, square);
+      else this.#tryMove(this.selected, square, true);
       return;
     }
     const piece = this.pieces.get(square);
     const color = this.game.get(square)?.[0];
     if (!piece || (this.movable !== 'both' && color !== this.movable)) {
       this.#select(null);
+      this.cancelPremove();
       return;
     }
     this.root.setPointerCapture(e.pointerId);
@@ -267,7 +281,9 @@ export class ChessBoard {
     const to = this.#eventSquare(e);
     const legal = to && this.#isTarget(from, to);
     this.#endDrag();
-    if (legal) {
+    if (legal && this.#premoving()) {
+      this.#setPremove(from, to);
+    } else if (legal) {
       this.#tryMove(from, to, false);
     } else if (to === from) {
       if (wasSelected) this.#select(null);
@@ -304,7 +320,67 @@ export class ChessBoard {
   // --- Coups ---
 
   #isTarget(from, to) {
+    if (this.#premoving()) return this.#reach(from).includes(to);
     return this.game.moves(from).some((m) => m.to === to);
+  }
+
+  #premoving() {
+    return this.premoves && (this.movable === 'w' || this.movable === 'b') && this.game.turn !== this.movable
+      && this.game.get(this.selected ?? this.drag?.from ?? '')?.[0] !== this.game.turn;
+  }
+
+  // Cases qu'une pièce pourrait atteindre sur un échiquier où tout peut changer d'ici son tour :
+  // ses lignes jusqu'à une pièce de son camp (une pièce adverse peut se déplacer d'ici là, mais
+  // pas les nôtres), les prises de pion en diagonale, et le roque.
+  #reach(from) {
+    const piece = this.game.get(from);
+    if (!piece) return [];
+    const [color, type] = piece;
+    const f = from.charCodeAt(0) - 97;
+    const r = Number(from[1]) - 1;
+    const out = [];
+    const on = (x, y) => x >= 0 && x < 8 && y >= 0 && y < 8;
+    const name = (x, y) => String.fromCharCode(97 + x) + (y + 1);
+    const mine = (x, y) => this.game.get(name(x, y))?.[0] === color;
+    const ray = (dx, dy, max = 7) => {
+      for (let i = 1, x = f + dx, y = r + dy; i <= max && on(x, y) && !mine(x, y); i++, x += dx, y += dy) {
+        out.push(name(x, y));
+        if (this.game.get(name(x, y)) && type !== 'P') break;
+      }
+    };
+    const LINES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const DIAGONALS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    if (type === 'N') {
+      for (const [dx, dy] of [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]) {
+        if (on(f + dx, r + dy) && !mine(f + dx, r + dy)) out.push(name(f + dx, r + dy));
+      }
+    } else if (type === 'P') {
+      const dir = color === 'w' ? 1 : -1;
+      const home = color === 'w' ? 1 : 6;
+      if (on(f, r + dir) && !mine(f, r + dir)) out.push(name(f, r + dir));
+      if (r === home && !mine(f, r + dir) && !mine(f, r + 2 * dir)) out.push(name(f, r + 2 * dir));
+      for (const dx of [-1, 1]) if (on(f + dx, r + dir) && !mine(f + dx, r + dir)) out.push(name(f + dx, r + dir));
+    } else {
+      const lines = type === 'R' ? LINES : type === 'B' ? DIAGONALS : [...LINES, ...DIAGONALS];
+      for (const [dx, dy] of lines) ray(dx, dy, type === 'K' ? 1 : 7);
+      if (type === 'K' && f === 4 && r === (color === 'w' ? 0 : 7)) out.push(name(6, r), name(2, r));
+    }
+    return out;
+  }
+
+  #setPremove(from, to) {
+    this.premove = { from, to };
+    this.#select(null);
+  }
+
+  // Après le coup adverse : le pré-coup part s'il est légal, sinon il tombe.
+  #firePremove() {
+    const p = this.premove;
+    if (!p || this.game.turn !== this.movable) return;
+    this.premove = null;
+    const move = this.game.moves(p.from).find((m) => m.to === p.to);
+    if (move) this.#play(p.from, p.to, move.promotion ? 'Q' : undefined, true);
+    else this.#renderHighlights();
   }
 
   #select(square) {
@@ -331,6 +407,8 @@ export class ChessBoard {
     this.#movePieces(move, animate);
     this.#renderState();
     this.onMove(move, this.game);
+    // Laisse finir le traitement du coup adverse, puis joue le pré-coup.
+    if (this.premove) setTimeout(() => this.#firePremove(), 0);
     return move;
   }
 
@@ -386,6 +464,7 @@ export class ChessBoard {
 
   #resetOverlays() {
     this.selected = null;
+    this.premove = null;
     this.engineArrows = [];
     this.engineMarks = [];
     this.badges = [];
@@ -479,6 +558,7 @@ export class ChessBoard {
     };
     const yellow = new Set([this.lastMove?.from, this.lastMove?.to, this.selected].filter(Boolean));
     for (const square of yellow) add(square, 'cb-highlight');
+    for (const square of [this.premove?.from, this.premove?.to].filter(Boolean)) add(square, 'cb-premove');
     for (const { square, color } of this.engineMarks ?? []) add(square, 'cb-mark', color);
     for (const [square, color] of this.marks) add(square, 'cb-mark', color);
   }
@@ -487,6 +567,10 @@ export class ChessBoard {
     this.layers.hints.replaceChildren();
     this.hover = null;
     if (!this.selected) return;
+    if (this.#premoving()) {
+      for (const to of this.#reach(this.selected)) this.#place(el(this.game.get(to) ? 'cb-capture' : 'cb-hint', this.layers.hints), to);
+      return;
+    }
     for (const move of this.game.moves(this.selected)) {
       this.#place(el(move.captured ? 'cb-capture' : 'cb-hint', this.layers.hints), move.to);
     }
